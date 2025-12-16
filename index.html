@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Космический пазл">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0a0a2a">
+    <meta name="msapplication-TileColor" content="#0a0a2a">
+    <meta name="msapplication-tap-highlight" content="no">
+    <title>Космический пазл</title>
+    <meta name="description" content="Увлекательная космическая головоломка с музыкой. Установите на телефон!">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <style>
+        /* CRITICAL CSS */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        :root {
+            --space-dark: #0a0a2a;
+            --space-blue: #1a1a4a;
+            --neon-purple: #9d4edd;
+            --neon-blue: #4cc9f0;
+            --neon-pink: #f72585;
+            --light: #f8f9fa;
+        }
+
+        body {
+            background: var(--space-dark);
+            color: var(--light);
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+            overflow-x: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        /* Анимированный фон со звездами */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            background-color: white;
+            border-radius: 50%;
+            animation: twinkle var(--duration) infinite alternate;
+        }
+
+        @keyframes twinkle {
+            0% { opacity: 0.3; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1.2); }
+        }
+
+        /* Космические анимации */
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(5deg); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+
+        @keyframes glow {
+            0% { box-shadow: 0 0 5px var(--neon-purple); }
+            50% { box-shadow: 0 0 20px var(--neon-purple), 0 0 30px var(--neon-blue); }
+            100% { box-shadow: 0 0 5px var(--neon-purple); }
+        }
+
+        /* Управление звуком */
+        .top-controls {
+            position: fixed;
+            top: max(20px, env(safe-area-inset-top));
+            right: 15px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+
+        .sound-btn {
+            background: rgba(26, 26, 74, 0.9);
+            color: white;
+            border: 2px solid var(--neon-blue);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            animation: float 3s infinite ease-in-out;
+        }
+
+        .sound-btn:active {
+            transform: scale(0.95);
+        }
+
+        .sound-btn.muted {
+            background: rgba(255, 87, 87, 0.2);
+            border-color: #ff5757;
+        }
+
+        .install-btn {
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-blue));
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.2rem;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(157, 78, 221, 0.3);
+            animation: pulse 2s infinite;
+            display: none;
+        }
+
+        .install-btn.show {
+            display: flex;
+        }
+
+        /* Заголовок */
+        .header {
+            text-align: center;
+            padding: 25px 15px 15px;
+            margin-top: max(10px, env(safe-area-inset-top));
+        }
+
+        .header h1 {
+            font-size: clamp(1.8rem, 6vw, 2.5rem);
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-blue), var(--neon-pink));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(157, 78, 221, 0.5);
+        }
+
+        /* Игровое поле */
+        .game-container {
+            padding: 0 10px;
+        }
+
+        .game-board {
+            background: rgba(26, 26, 74, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(157, 78, 221, 0.4);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Поле пазла - УВЕЛИЧЕННЫЕ РАЗМЕРЫ */
+        .puzzle-container {
+            display: grid;
+            gap: 6px;
+            margin: 15px auto;
+            aspect-ratio: 1;
+            max-width: 100vw;
+            max-height: 70vh;
+            padding: 5px;
+        }
+
+        /* Крупные плитки для телефона */
+        .puzzle-piece {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid transparent;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: pointer;
+            min-width: 60px;
+            min-height: 60px;
+        }
+
+        .puzzle-piece:active {
+            transform: scale(0.92) !important;
+        }
+
+        .puzzle-piece.moving {
+            animation: none;
+            transform: scale(0.95);
+            z-index: 10;
+        }
+
+        .puzzle-piece.correct {
+            border-color: var(--neon-blue);
+            background: rgba(76, 201, 240, 0.2);
+            box-shadow: 0 0 15px rgba(76, 201, 240, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        .puzzle-piece.empty {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            cursor: default;
+            animation: pulse 3s infinite;
+        }
+
+        .piece-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .piece-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, 
+                rgba(255, 255, 255, 0.1) 0%, 
+                transparent 50%);
+            z-index: 1;
+        }
+
+        .piece-icon {
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            margin-bottom: 5px;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+            z-index: 2;
+        }
+
+        .piece-number {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: bold;
+            z-index: 2;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Элементы управления */
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 16px 12px;
+            border: none;
+            border-radius: 14px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-height: 70px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, 
+                transparent, 
+                rgba(255, 255, 255, 0.2), 
+                transparent);
+            transition: left 0.6s;
+        }
+
+        .btn:hover::before,
+        .btn:active::before {
+            left: 100%;
+        }
+
+        .btn:active {
+            transform: translateY(3px);
+        }
+
+        .btn i {
+            font-size: 1.4rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--neon-purple), var(--neon-blue));
+            color: white;
+            box-shadow: 0 6px 20px rgba(157, 78, 221, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, 
+                rgba(255, 255, 255, 0.15), 
+                rgba(255, 255, 255, 0.05));
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            color: white;
+            box-shadow: 0 6px 20px rgba(0, 184, 148, 0.4);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #fdcb6e, #e17055);
+            color: white;
+            box-shadow: 0 6px 20px rgba(253, 203, 110, 0.4);
+        }
+
+        /* Статистика */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-item {
+            background: linear-gradient(135deg, 
+                rgba(255, 255, 255, 0.08), 
+                rgba(255, 255, 255, 0.02));
+            padding: 16px 10px;
+            border-radius: 14px;
+            text-align: center;
+            border-left: 4px solid var(--neon-purple);
+            transition: transform 0.3s;
+        }
+
+        .stat-item:active {
+            transform: translateY(-3px);
+        }
+
+        .stat-item h3 {
+            color: var(--neon-blue);
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: bold;
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-blue));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 10px rgba(157, 78, 221, 0.3);
+        }
+
+        /* Сложность */
+        .difficulty {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-top: 15px;
+        }
+
+        .difficulty-btn {
+            padding: 12px 6px;
+            border: 2px solid transparent;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.85rem;
+            text-align: center;
+            backdrop-filter: blur(5px);
+            min-height: 45px;
+        }
+
+        .difficulty-btn:active {
+            transform: scale(0.95);
+        }
+
+        .difficulty-btn.active {
+            background: linear-gradient(135deg, var(--neon-purple), var(--neon-blue));
+            border-color: var(--neon-pink);
+            box-shadow: 0 4px 15px rgba(157, 78, 221, 0.4);
+        }
+
+        /* Сообщения */
+        .message {
+            position: fixed;
+            top: max(20px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 16px 20px;
+            background: rgba(26, 26, 74, 0.98);
+            border-radius: 16px;
+            border-left: 5px solid var(--neon-purple);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            display: none;
+            z-index: 1000;
+            backdrop-filter: blur(20px);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            font-size: 1rem;
+            animation: slideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(157, 78, 221, 0.3);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -20px) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, 0) scale(1);
+            }
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .message.success {
+            border-left-color: #00b894;
+            background: rgba(0, 184, 148, 0.15);
+        }
+
+        .message.warning {
+            border-left-color: #fdcb6e;
+            background: rgba(253, 203, 110, 0.15);
+        }
+
+        .message.error {
+            border-left-color: #ff7675;
+            background: rgba(255, 118, 117, 0.15);
+        }
+
+        /* Подсказка */
+        .hint {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            padding: 24px;
+            border-radius: 20px;
+            display: none;
+            z-index: 100;
+            text-align: center;
+            border: 2px solid var(--neon-blue);
+            backdrop-filter: blur(20px);
+            width: 90%;
+            max-width: 400px;
+            animation: slideIn 0.4s ease-out;
+            box-shadow: 0 0 40px rgba(76, 201, 240, 0.4);
+            font-size: 1.1rem;
+        }
+
+        .hint.show {
+            display: block;
+        }
+
+        /* Загрузка */
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--space-dark);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            transition: opacity 0.5s ease;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(157, 78, 221, 0.3);
+            border-top-color: var(--neon-purple);
+            border-radius: 50%;
+            animation: rotate 1.5s linear infinite;
+            margin-bottom: 20px;
+            box-shadow: 0 0 30px rgba(157, 78, 221, 0.5);
+        }
+
+        .loading h2 {
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-blue));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: pulse 2s infinite;
+            font-size: 1.5rem;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        @keyframes rotate {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Футер */
+        .footer {
+            text-align: center;
+            padding: 20px 15px;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.7);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .developer-info {
+            background: linear-gradient(135deg, 
+                rgba(255, 255, 255, 0.05), 
+                rgba(255, 255, 255, 0.02));
+            padding: 20px;
+            border-radius: 16px;
+            margin-top: 20px;
+            border-left: 4px solid var(--neon-purple);
+        }
+
+        .developer-info h3 {
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-blue));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 1.1rem;
+        }
+
+        /* Адаптация для телефонов */
+        @media (max-width: 767px) {
+            .container {
+                max-width: 100%;
+                padding: 0;
+            }
+            
+            .game-board {
+                padding: 15px;
+                margin: 0 10px 15px 10px;
+                border-radius: 16px;
+            }
+            
+            /* Особенно крупные плитки для маленьких экранов */
+            .puzzle-container {
+                gap: 5px;
+                padding: 3px;
+            }
+            
+            .puzzle-piece {
+                min-width: 55px;
+                min-height: 55px;
+                border-radius: 10px;
+            }
+            
+            .piece-icon {
+                font-size: 1.3rem;
+            }
+            
+            .piece-number {
+                width: 22px;
+                height: 22px;
+                font-size: 0.8rem;
+                top: 6px;
+                left: 6px;
+            }
+            
+            .controls {
+                gap: 8px;
+            }
+            
+            .btn {
+                padding: 14px 10px;
+                min-height: 65px;
+                font-size: 0.9rem;
+            }
+            
+            .btn i {
+                font-size: 1.2rem;
+            }
+            
+            .stats {
+                gap: 8px;
+            }
+            
+            .stat-item {
+                padding: 14px 8px;
+            }
+            
+            .stat-value {
+                font-size: 1.4rem;
+            }
+            
+            .difficulty-btn {
+                padding: 10px 4px;
+                min-height: 40px;
+                font-size: 0.8rem;
+            }
+            
+            .header {
+                padding: 20px 15px 10px;
+            }
+            
+            .header h1 {
+                font-size: 1.8rem;
+            }
+        }
+
+        /* Планшеты и большие телефоны */
+        @media (min-width: 768px) and (max-width: 1024px) {
+            .puzzle-piece {
+                min-width: 70px;
+                min-height: 70px;
+            }
+            
+            .piece-icon {
+                font-size: 1.8rem;
+            }
+            
+            .piece-number {
+                width: 28px;
+                height: 28px;
+                font-size: 1rem;
+            }
+            
+            .controls {
+                grid-template-columns: repeat(4, 1fr);
+            }
+            
+            .btn {
+                flex-direction: row;
+                justify-content: center;
+                padding: 14px;
+                font-size: 1rem;
+            }
+            
+            .btn i {
+                font-size: 1.2rem;
+                margin-right: 8px;
+            }
+        }
+
+        /* Горизонтальная ориентация */
+        @media (orientation: landscape) and (max-height: 600px) {
+            .header {
+                padding-top: 15px;
+                padding-bottom: 10px;
+                margin-top: env(safe-area-inset-top);
+            }
+            
+            .header h1 {
+                font-size: 1.6rem;
+                margin-bottom: 8px;
+            }
+            
+            .game-board {
+                padding: 12px;
+                margin-bottom: 12px;
+            }
+            
+            .puzzle-container {
+                max-height: 60vh;
+                gap: 4px;
+            }
+            
+            .puzzle-piece {
+                min-width: 50px;
+                min-height: 50px;
+            }
+            
+            .piece-icon {
+                font-size: 1.1rem;
+            }
+            
+            .piece-number {
+                width: 20px;
+                height: 20px;
+                font-size: 0.75rem;
+                top: 4px;
+                left: 4px;
+            }
+            
+            .controls {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 6px;
+                margin-top: 12px;
+            }
+            
+            .btn {
+                min-height: 50px;
+                padding: 10px 8px;
+                font-size: 0.85rem;
+            }
+            
+            .btn i {
+                font-size: 1rem;
+            }
+            
+            .stats {
+                margin-bottom: 12px;
+            }
+            
+            .stat-item {
+                padding: 12px 6px;
+            }
+            
+            .stat-value {
+                font-size: 1.2rem;
+            }
+        }
+
+        /* Очень маленькие экраны (iPhone SE и подобные) */
+        @media (max-width: 320px) {
+            .puzzle-piece {
+                min-width: 50px;
+                min-height: 50px;
+            }
+            
+            .piece-icon {
+                font-size: 1.1rem;
+            }
+            
+            .piece-number {
+                width: 20px;
+                height: 20px;
+                font-size: 0.75rem;
+            }
+            
+            .btn {
+                padding: 12px 8px;
+                min-height: 60px;
+                font-size: 0.85rem;
+            }
+            
+            .btn i {
+                font-size: 1.1rem;
+            }
+            
+            .stat-value {
+                font-size: 1.2rem;
+            }
+            
+            .difficulty-btn {
+                min-height: 38px;
+                font-size: 0.75rem;
+                padding: 8px 3px;
+            }
+        }
+
+        /* Анимация тряски */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+
+        .shake {
+            animation: shake 0.5s ease;
+        }
+
+        /* Конфетти */
+        .confetti {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            pointer-events: none;
+            z-index: 9999;
+        }
+    </style>
+</head>
+<body>
+    <!-- Анимированный фон со звездами -->
+    <div class="stars" id="stars"></div>
+
+    <!-- Управление -->
+    <div class="top-controls">
+        <button class="sound-btn" id="soundBtn" aria-label="Звук">
+            <i class="fas fa-volume-up"></i>
+        </button>
+        <button class="install-btn" id="installBtn" aria-label="Установить">
+            <i class="fas fa-download"></i>
+        </button>
+    </div>
+
+    <!-- Загрузка -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <h2>Загрузка космического пазла...</h2>
+    </div>
+
+    <!-- Сообщения -->
+    <div class="message" id="message"></div>
+
+    <!-- Подсказка -->
+    <div class="hint" id="hint"></div>
+
+    <div class="container">
+        <!-- Заголовок -->
+        <header class="header">
+            <h1><i class="fas fa-rocket"></i> Космический пазл</h1>
+            <p style="opacity: 0.9; font-size: 1rem; padding: 0 10px;">Соберите пазл под космическую музыку ✨</p>
+            
+            <div class="difficulty">
+                <button class="difficulty-btn active" onclick="setDifficulty('easy')">3×3</button>
+                <button class="difficulty-btn" onclick="setDifficulty('medium')">4×4</button>
+                <button class="difficulty-btn" onclick="setDifficulty('hard')">5×5</button>
+                <button class="difficulty-btn" onclick="setDifficulty('expert')">6×6</button>
+            </div>
+        </header>
+
+        <!-- Игра -->
+        <div class="game-container">
+            <div class="game-board">
+                <div class="puzzle-container" id="puzzleContainer"></div>
+                
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="shufflePuzzle()">
+                        <i class="fas fa-random"></i>
+                        <span>Перемешать</span>
+                    </button>
+                    <button class="btn btn-secondary" onclick="showHint()">
+                        <i class="fas fa-lightbulb"></i>
+                        <span>Подсказка</span>
+                    </button>
+                    <button class="btn btn-success" onclick="checkSolution()">
+                        <i class="fas fa-check"></i>
+                        <span>Проверить</span>
+                    </button>
+                    <button class="btn btn-warning" onclick="solvePuzzle()">
+                        <i class="fas fa-robot"></i>
+                        <span>Решить</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Информация -->
+            <div class="game-board">
+                <div class="stats">
+                    <div class="stat-item">
+                        <h3><i class="fas fa-clock"></i> Время</h3>
+                        <div class="stat-value" id="timer">00:00</div>
+                    </div>
+                    <div class="stat-item">
+                        <h3><i class="fas fa-arrows-alt"></i> Ходы</h3>
+                        <div class="stat-value" id="moves">0</div>
+                    </div>
+                    <div class="stat-item">
+                        <h3><i class="fas fa-trophy"></i> Прогресс</h3>
+                        <div class="stat-value" id="progress">0%</div>
+                    </div>
+                </div>
+                
+                <button class="btn btn-secondary" onclick="resetGame()" style="width: 100%; margin-top: 16px;">
+                    <i class="fas fa-redo"></i>
+                    <span>Новая игра</span>
+                </button>
+                
+                <button class="btn btn-secondary" onclick="changeMusic()" style="width: 100%; margin-top: 12px;">
+                    <i class="fas fa-music"></i>
+                    <span>Сменить музыку</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Футер -->
+        <footer class="footer">
+            <div class="developer-info">
+                <h3><i class="fas fa-code"></i> Разработчик: Александр Долгов</h3>
+                <p style="font-size: 0.95rem; opacity: 0.8;">Игра с космической музыкой и анимациями</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Шрифты загружаются после основного контента -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        // Состояние игры
+        let gameState = {
+            puzzleSize: 3,
+            puzzlePieces: [],
+            emptyIndex: 8,
+            isGameActive: false,
+            solved: false,
+            moves: 0,
+            elapsedTime: 0,
+            difficulty: 'easy',
+            startTime: null,
+            timerInterval: null
+        };
+
+        // Аудио
+        let audio = {
+            isMuted: false,
+            currentMusic: 0,
+            audioContext: null,
+            moveSound: null,
+            clickSound: null,
+            winSound: null,
+            musicInterval: null,
+            isPlaying: false
+        };
+
+        // Космические иконки для плиток
+        const spaceIcons = [
+            'fa-rocket', 'fa-star', 'fa-moon', 'fa-sun',
+            'fa-satellite', 'fa-user-astronaut', 'fa-globe-americas',
+            'fa-meteor', 'fa-ufo', 'fa-atom', 'fa-galaxy',
+            'fa-planet-ringed', 'fa-comet', 'fa-space-shuttle'
+        ];
+
+        // Спокойные космические мелодии
+        const melodies = [
+            {
+                name: "Космическая медитация",
+                notes: [261.63, 329.63, 392.00, 493.88, 523.25, 659.25],
+                chords: [
+                    [261.63, 329.63, 392.00],
+                    [293.66, 349.23, 440.00],
+                    [329.63, 415.30, 493.88],
+                    [349.23, 440.00, 523.25]
+                ],
+                duration: 3000
+            }
+        ];
+
+        // Инициализация игры
+        async function initGame() {
+            createStarsBackground();
+            setupAudio();
+            generatePuzzle();
+            startTimer();
+            gameState.isGameActive = true;
+            
+            setupPWA();
+            
+            // Анимация загрузки
+            setTimeout(() => {
+                const loading = document.getElementById('loading');
+                loading.style.opacity = '0';
+                setTimeout(() => {
+                    loading.style.display = 'none';
+                    showMessage('✨ Добро пожаловать! Тапните плитку рядом с пустым местом', 'success');
+                    if (audio.clickSound) audio.clickSound();
+                }, 500);
+            }, 1000);
+        }
+
+        // Создание звездного фона
+        function createStarsBackground() {
+            const starsContainer = document.getElementById('stars');
+            const starCount = Math.min(100, Math.floor(window.innerWidth * window.innerHeight / 4000));
+            
+            for (let i = 0; i < starCount; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                
+                const size = Math.random() * 2 + 1;
+                star.style.width = star.style.height = `${size}px`;
+                star.style.left = `${Math.random() * 100}%`;
+                star.style.top = `${Math.random() * 100}%`;
+                star.style.opacity = Math.random() * 0.5 + 0.2;
+                star.style.setProperty('--duration', `${Math.random() * 3 + 2}s`);
+                star.style.animationDelay = `${Math.random() * 5}s`;
+                
+                starsContainer.appendChild(star);
+            }
+        }
+
+        // Аудио система
+        function setupAudio() {
+            try {
+                audio.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // Создание звуков
+                audio.moveSound = createTone(600, 0.1, 'triangle');
+                audio.clickSound = createTone(800, 0.08, 'square');
+                audio.winSound = createWinSound();
+                
+                startBackgroundMusic();
+            } catch (e) {
+                console.log("Аудио не поддерживается");
+            }
+        }
+        
+        function createTone(freq, duration, type) {
+            return function() {
+                if (!audio.audioContext || audio.isMuted) return;
+                
+                const osc = audio.audioContext.createOscillator();
+                const gain = audio.audioContext.createGain();
+                
+                osc.connect(gain);
+                gain.connect(audio.audioContext.destination);
+                
+                osc.frequency.value = freq;
+                osc.type = type;
+                gain.gain.value = 0.1;
+                
+                const now = audio.audioContext.currentTime;
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                
+                osc.start(now);
+                osc.stop(now + duration);
+            };
+        }
+        
+        function createWinSound() {
+            return function() {
+                if (!audio.audioContext || audio.isMuted) return;
+                
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                const now = audio.audioContext.currentTime;
+                
+                notes.forEach((freq, i) => {
+                    const osc = audio.audioContext.createOscillator();
+                    const gain = audio.audioContext.createGain();
+                    
+                    osc.connect(gain);
+                    gain.connect(audio.audioContext.destination);
+                    
+                    osc.frequency.value = freq;
+                    osc.type = 'sine';
+                    
+                    const startTime = now + i * 0.15;
+                    gain.gain.setValueAtTime(0, startTime);
+                    gain.gain.linearRampToValueAtTime(0.15, startTime + 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 1.0);
+                    
+                    osc.start(startTime);
+                    osc.stop(startTime + 1.0);
+                });
+            };
+        }
+        
+        function startBackgroundMusic() {
+            if (!audio.audioContext || audio.isMuted || audio.musicInterval) return;
+            
+            const melody = melodies[audio.currentMusic];
+            let chordIndex = 0;
+            
+            function playChord() {
+                if (!audio.audioContext || audio.isMuted) return;
+                
+                const chord = melody.chords[chordIndex];
+                
+                chord.forEach((freq, i) => {
+                    const osc = audio.audioContext.createOscillator();
+                    const gain = audio.audioContext.createGain();
+                    
+                    osc.connect(gain);
+                    gain.connect(audio.audioContext.destination);
+                    
+                    osc.frequency.value = freq;
+                    osc.type = i === 0 ? 'sawtooth' : 'triangle';
+                    
+                    const now = audio.audioContext.currentTime;
+                    const volume = 0.02;
+                    
+                    gain.gain.setValueAtTime(0, now);
+                    gain.gain.linearRampToValueAtTime(volume, now + 0.2);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + melody.duration / 1000);
+                    
+                    osc.start(now);
+                    osc.stop(now + melody.duration / 1000);
+                });
+                
+                chordIndex = (chordIndex + 1) % melody.chords.length;
+            }
+            
+            audio.musicInterval = setInterval(playChord, melody.duration);
+            audio.isPlaying = true;
+        }
+        
+        function stopBackgroundMusic() {
+            if (audio.musicInterval) {
+                clearInterval(audio.musicInterval);
+                audio.musicInterval = null;
+                audio.isPlaying = false;
+            }
+        }
+
+        // PWA установка
+        let deferredPrompt;
+        
+        function setupPWA() {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                document.getElementById('installBtn').classList.add('show');
+            });
+            
+            document.getElementById('installBtn').addEventListener('click', async () => {
+                if (!deferredPrompt) return;
+                
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                
+                if (outcome === 'accepted') {
+                    showMessage('🚀 Приложение установлено!', 'success');
+                    document.getElementById('installBtn').classList.remove('show');
+                }
+                
+                deferredPrompt = null;
+            });
+            
+            window.addEventListener('appinstalled', () => {
+                showMessage('Спасибо за установку!', 'success');
+                document.getElementById('installBtn').classList.remove('show');
+            });
+        }
+
+        // Генерация пазла с крупными плитками
+        function generatePuzzle() {
+            const container = document.getElementById('puzzleContainer');
+            const size = gameState.puzzleSize;
+            const total = size * size;
+            
+            container.innerHTML = '';
+            container.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            
+            // Адаптивный размер зазора между плитками
+            const gapSize = Math.max(4, 8 - size);
+            container.style.gap = `${gapSize}px`;
+            
+            // Создать массив чисел
+            gameState.puzzlePieces = Array.from({length: total - 1}, (_, i) => i + 1);
+            gameState.puzzlePieces.push(0);
+            gameState.emptyIndex = total - 1;
+            
+            // Создать крупные плитки
+            for (let i = 0; i < total; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'puzzle-piece';
+                piece.dataset.index = i;
+                
+                const value = gameState.puzzlePieces[i];
+                
+                if (value === 0) {
+                    piece.classList.add('empty');
+                    piece.innerHTML = '<i class="fas fa-meteor piece-icon"></i>';
+                } else {
+                    const hue = (value * 30) % 360;
+                    const icon = spaceIcons[(value - 1) % spaceIcons.length];
+                    
+                    piece.innerHTML = `
+                        <div class="piece-content" style="background: linear-gradient(135deg, 
+                            hsl(${hue}, 80%, 55%), 
+                            hsl(${hue + 60}, 70%, 45%))">
+                            <i class="fas ${icon} piece-icon"></i>
+                            <div class="piece-number">${value}</div>
+                        </div>
+                    `;
+                    piece.addEventListener('click', () => handlePieceClick(i));
+                    piece.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        handlePieceClick(i);
+                    }, { passive: false });
+                }
+                
+                container.appendChild(piece);
+            }
+            
+            updateProgress();
+            shufflePuzzle();
+        }
+
+        // Обработка кликов
+        function handlePieceClick(index) {
+            if (!gameState.isGameActive || gameState.solved || !canMove(index)) {
+                // Анимация ошибки
+                const piece = document.querySelector(`.puzzle-piece[data-index="${index}"]`);
+                if (piece) {
+                    piece.classList.add('shake');
+                    setTimeout(() => piece.classList.remove('shake'), 500);
+                }
+                return;
+            }
+            
+            movePiece(index);
+        }
+        
+        function canMove(index) {
+            if (gameState.puzzlePieces[index] === 0) return false;
+            
+            const size = gameState.puzzleSize;
+            const row = Math.floor(index / size);
+            const col = index % size;
+            const emptyRow = Math.floor(gameState.emptyIndex / size);
+            const emptyCol = gameState.emptyIndex % size;
+            
+            return (Math.abs(row - emptyRow) === 1 && col === emptyCol) || 
+                   (Math.abs(col - emptyCol) === 1 && row === emptyRow);
+        }
+        
+        function movePiece(index) {
+            const piece = document.querySelector(`.puzzle-piece[data-index="${index}"]`);
+            if (piece) piece.classList.add('moving');
+            
+            // Анимация перемещения
+            setTimeout(() => {
+                // Обмен значениями
+                [gameState.puzzlePieces[index], gameState.puzzlePieces[gameState.emptyIndex]] = 
+                [gameState.puzzlePieces[gameState.emptyIndex], gameState.puzzlePieces[index]];
+                
+                // Обновить DOM
+                updatePiece(index);
+                updatePiece(gameState.emptyIndex);
+                
+                gameState.emptyIndex = index;
+                gameState.moves++;
+                document.getElementById('moves').textContent = gameState.moves;
+                
+                if (audio.moveSound) audio.moveSound();
+                updateProgress();
+                
+                if (piece) piece.classList.remove('moving');
+                
+                if (checkIfSolved()) {
+                    setTimeout(() => solvePuzzle(), 300);
+                }
+            }, 150);
+        }
+        
+        function updatePiece(index) {
+            const piece = document.querySelector(`.puzzle-piece[data-index="${index}"]`);
+            if (!piece) return;
+            
+            const value = gameState.puzzlePieces[index];
+            
+            if (value === 0) {
+                piece.className = 'puzzle-piece empty';
+                piece.innerHTML = '<i class="fas fa-meteor piece-icon"></i>';
+                piece.onclick = null;
+            } else {
+                const hue = (value * 30) % 360;
+                const icon = spaceIcons[(value - 1) % spaceIcons.length];
+                const isCorrect = value === index + 1;
+                
+                piece.className = `puzzle-piece ${isCorrect ? 'correct' : ''}`;
+                piece.innerHTML = `
+                    <div class="piece-content" style="background: linear-gradient(135deg, 
+                        hsl(${hue}, 80%, ${isCorrect ? '60%' : '55%'}), 
+                        hsl(${hue + 60}, 70%, ${isCorrect ? '50%' : '45%'}))">
+                        <i class="fas ${icon} piece-icon"></i>
+                        <div class="piece-number">${value}</div>
+                    </div>
+                `;
+                piece.onclick = () => handlePieceClick(index);
+                piece.ontouchstart = (e) => {
+                    e.preventDefault();
+                    handlePieceClick(index);
+                };
+            }
+        }
+
+        // Перемешивание
+        function shufflePuzzle() {
+            if (gameState.solved) return;
+            
+            const size = gameState.puzzleSize;
+            const total = size * size;
+            let moves = 0;
+            const maxMoves = 30 * size;
+            
+            gameState.isGameActive = false;
+            showMessage('🌀 Перемешивание...');
+            
+            const interval = setInterval(() => {
+                if (moves >= maxMoves) {
+                    clearInterval(interval);
+                    gameState.isGameActive = true;
+                    gameState.moves = 0;
+                    document.getElementById('moves').textContent = '0';
+                    showMessage('✨ Готово! Начинайте!', 'success');
+                    if (audio.clickSound) audio.clickSound();
+                    return;
+                }
+                
+                const possible = getPossibleMoves(gameState.emptyIndex);
+                if (possible.length > 0) {
+                    const move = possible[Math.floor(Math.random() * possible.length)];
+                    
+                    [gameState.puzzlePieces[move], gameState.puzzlePieces[gameState.emptyIndex]] = 
+                    [gameState.puzzlePieces[gameState.emptyIndex], gameState.puzzlePieces[move]];
+                    
+                    updatePiece(move);
+                    updatePiece(gameState.emptyIndex);
+                    
+                    gameState.emptyIndex = move;
+                    moves++;
+                }
+            }, 30);
+        }
+        
+        function getPossibleMoves(index) {
+            const size = gameState.puzzleSize;
+            const moves = [];
+            const row = Math.floor(index / size);
+            const col = index % size;
+            
+            if (row > 0) moves.push(index - size);
+            if (row < size - 1) moves.push(index + size);
+            if (col > 0) moves.push(index - 1);
+            if (col < size - 1) moves.push(index + 1);
+            
+            return moves;
+        }
+
+        // Проверка решения
+        function checkIfSolved() {
+            const total = gameState.puzzleSize * gameState.puzzleSize;
+            
+            for (let i = 0; i < total - 1; i++) {
+                if (gameState.puzzlePieces[i] !== i + 1) {
+                    return false;
+                }
+            }
+            
+            return gameState.puzzlePieces[total - 1] === 0;
+        }
+        
+        function solvePuzzle() {
+            if (gameState.solved) return;
+            
+            gameState.isGameActive = false;
+            gameState.solved = true;
+            
+            // Анимация победы
+            const pieces = document.querySelectorAll('.puzzle-piece:not(.empty)');
+            pieces.forEach((piece, i) => {
+                setTimeout(() => {
+                    piece.classList.add('correct');
+                    piece.style.transform = 'scale(1.1)';
+                    setTimeout(() => {
+                        piece.style.transform = 'scale(1)';
+                    }, 200);
+                }, i * 50);
+            });
+            
+            const total = gameState.puzzleSize * gameState.puzzleSize;
+            gameState.puzzlePieces = Array.from({length: total - 1}, (_, i) => i + 1);
+            gameState.puzzlePieces.push(0);
+            gameState.emptyIndex = total - 1;
+            
+            setTimeout(() => {
+                for (let i = 0; i < total; i++) {
+                    updatePiece(i);
+                }
+                
+                const time = document.getElementById('timer').textContent;
+                showMessage(`🎉 Победа! Время: ${time}, Ходы: ${gameState.moves}`, 'success');
+                
+                if (audio.winSound) audio.winSound();
+                document.getElementById('progress').textContent = '100%';
+                
+                // Конфетти эффект
+                createConfetti();
+            }, 1000);
+        }
+        
+        function createConfetti() {
+            const colors = ['#9d4edd', '#4cc9f0', '#f72585', '#ffbe0b', '#fb5607'];
+            
+            for (let i = 0; i < 30; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.cssText = `
+                    background: ${colors[Math.floor(Math.random() * colors.length)]};
+                    top: -20px;
+                    left: ${Math.random() * 100}%;
+                `;
+                
+                document.body.appendChild(confetti);
+                
+                const animation = confetti.animate([
+                    { transform: 'translateY(0) rotate(0deg)', opacity: 1 },
+                    { transform: `translateY(${window.innerHeight + 20}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }
+                ], {
+                    duration: Math.random() * 2000 + 1000,
+                    easing: 'cubic-bezier(0.1, 0.8, 0.2, 1)'
+                });
+                
+                animation.onfinish = () => confetti.remove();
+            }
+        }
+
+        // Таймер
+        function startTimer() {
+            gameState.startTime = Date.now() - gameState.elapsedTime;
+            clearInterval(gameState.timerInterval);
+            
+            gameState.timerInterval = setInterval(() => {
+                if (gameState.isGameActive && !gameState.solved) {
+                    gameState.elapsedTime = Date.now() - gameState.startTime;
+                    updateTimer();
+                }
+            }, 1000);
+        }
+        
+        function updateTimer() {
+            const total = Math.floor(gameState.elapsedTime / 1000);
+            const min = Math.floor(total / 60);
+            const sec = total % 60;
+            
+            document.getElementById('timer').textContent = 
+                `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+        }
+
+        // Прогресс
+        function updateProgress() {
+            const total = gameState.puzzleSize * gameState.puzzleSize;
+            let correct = 0;
+            
+            for (let i = 0; i < total - 1; i++) {
+                if (gameState.puzzlePieces[i] === i + 1) {
+                    correct++;
+                }
+            }
+            
+            const percent = Math.round((correct / (total - 1)) * 100);
+            const progressElement = document.getElementById('progress');
+            progressElement.textContent = `${percent}%`;
+            
+            if (percent > 0) {
+                progressElement.style.transform = 'scale(1.1)';
+                setTimeout(() => {
+                    progressElement.style.transform = 'scale(1)';
+                }, 200);
+            }
+        }
+
+        // Управление сложностью
+        function setDifficulty(level) {
+            gameState.difficulty = level;
+            const sizes = { easy: 3, medium: 4, hard: 5, expert: 6 };
+            gameState.puzzleSize = sizes[level];
+            
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            resetGame();
+            showMessage(`Уровень: ${getDifficultyName(level)}`, 'info');
+            if (audio.clickSound) audio.clickSound();
+        }
+        
+        function getDifficultyName(level) {
+            const names = {
+                'easy': 'Лёгкий',
+                'medium': 'Средний', 
+                'hard': 'Сложный',
+                'expert': 'Эксперт'
+            };
+            return names[level];
+        }
+
+        // Дополнительные функции
+        function showHint() {
+            if (audio.clickSound) audio.clickSound();
+            if (gameState.solved) return;
+            
+            const total = gameState.puzzleSize * gameState.puzzleSize;
+            let wrongPiece = null;
+            
+            for (let i = 0; i < total - 1; i++) {
+                if (gameState.puzzlePieces[i] !== i + 1) {
+                    wrongPiece = i;
+                    break;
+                }
+            }
+            
+            if (wrongPiece !== null) {
+                const piece = document.querySelector(`.puzzle-piece[data-index="${wrongPiece}"]`);
+                const hint = document.getElementById('hint');
+                
+                hint.textContent = `🔍 Подсказка: плитку ${gameState.puzzlePieces[wrongPiece]} переместите на позицию ${wrongPiece + 1}`;
+                hint.classList.add('show');
+                
+                if (piece) {
+                    piece.style.border = '3px solid #ffcc00';
+                    piece.style.boxShadow = '0 0 20px #ffcc00';
+                    
+                    setTimeout(() => {
+                        hint.classList.remove('show');
+                        piece.style.border = '';
+                        piece.style.boxShadow = '';
+                    }, 2500);
+                }
+                
+                gameState.moves++;
+                document.getElementById('moves').textContent = gameState.moves;
+            } else {
+                showMessage('🎯 Все плитки на своих местах!', 'success');
+            }
+        }
+        
+        function checkSolution() {
+            if (audio.clickSound) audio.clickSound();
+            
+            if (checkIfSolved()) {
+                showMessage('✅ Пазл собран правильно!', 'success');
+                setTimeout(() => solvePuzzle(), 1000);
+            } else {
+                showMessage('🔧 Продолжайте собирать', 'warning');
+            }
+        }
+        
+        function resetGame() {
+            if (audio.clickSound) audio.clickSound();
+            
+            gameState.isGameActive = false;
+            gameState.solved = false;
+            gameState.elapsedTime = 0;
+            gameState.moves = 0;
+            
+            clearInterval(gameState.timerInterval);
+            updateTimer();
+            document.getElementById('moves').textContent = '0';
+            document.getElementById('progress').textContent = '0%';
+            
+            generatePuzzle();
+            startTimer();
+            showMessage('🔄 Новая игра!', 'info');
+        }
+        
+        function changeMusic() {
+            audio.currentMusic = (audio.currentMusic + 1) % melodies.length;
+            stopBackgroundMusic();
+            startBackgroundMusic();
+            
+            showMessage(`🎵 Музыка: ${melodies[audio.currentMusic].name}`, 'success');
+            if (audio.clickSound) audio.clickSound();
+        }
+        
+        function toggleSound() {
+            audio.isMuted = !audio.isMuted;
+            const btn = document.getElementById('soundBtn');
+            
+            if (audio.isMuted) {
+                btn.innerHTML = '<i class="fas fa-volume-mute"></i>';
+                btn.classList.add('muted');
+                stopBackgroundMusic();
+                showMessage('🔇 Звук выключен', 'warning');
+            } else {
+                btn.innerHTML = '<i class="fas fa-volume-up"></i>';
+                btn.classList.remove('muted');
+                startBackgroundMusic();
+                showMessage('🔊 Звук включен', 'success');
+            }
+            
+            if (audio.clickSound) audio.clickSound();
+        }
+        
+        function showMessage(text, type = 'info') {
+            const msg = document.getElementById('message');
+            msg.textContent = text;
+            msg.className = `message show ${type}`;
+            
+            setTimeout(() => {
+                msg.classList.remove('show');
+            }, 3000);
+        }
+
+        // Запуск игры
+        window.addEventListener('load', () => {
+            // Разрешить аудио при первом клике
+            const enableAudio = () => {
+                if (audio.audioContext && audio.audioContext.state === 'suspended') {
+                    audio.audioContext.resume();
+                }
+                document.removeEventListener('click', enableAudio);
+                document.removeEventListener('touchstart', enableAudio);
+            };
+            
+            document.addEventListener('click', enableAudio);
+            document.addEventListener('touchstart', enableAudio);
+            
+            // Кнопки
+            document.getElementById('soundBtn').addEventListener('click', toggleSound);
+            
+            // Инициализация
+            setTimeout(initGame, 500);
+            
+            // Предотвращение масштабирования при двойном тапе
+            let lastTouchEnd = 0;
+            document.addEventListener('touchend', (e) => {
+                const now = Date.now();
+                if (now - lastTouchEnd <= 300) {
+                    e.preventDefault();
+                }
+                lastTouchEnd = now;
+            }, false);
+        });
+
+        // Service Worker для PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker зарегистрирован'))
+                    .catch(err => console.log('Service Worker ошибка:', err));
+            });
+        }
+
+        // Обработка изменения ориентации
+        window.addEventListener('resize', () => {
+            // Пересоздаем пазл при изменении размера
+            if (gameState.isGameActive && !gameState.solved) {
+                const container = document.getElementById('puzzleContainer');
+                const size = gameState.puzzleSize;
+                container.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            }
+        });
+    </script>
+</body>
+</html>
